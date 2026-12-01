@@ -7,13 +7,68 @@ on:
     branches: [main]
 
 jobs:
-  build-and-test:
+  format:
+    name: Check formatting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          global-json-file: global.json
+      - run: dotnet format --verify-no-changes --verbosity diagnostic
+
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
       - run: dotnet test --no-build --configuration Release --verbosity normal
+
+  diff-stats:
+    name: Lines changed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Summarize changed lines
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            BASE="$PR_BASE"; HEAD="$PR_HEAD"
+          else
+            BASE="$PUSH_BEFORE"; HEAD="$PUSH_AFTER"
+          fi
+
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE="$HEAD~1"
+          fi
+
+          read ADDED REMOVED <<< $(git diff --numstat "$BASE...$HEAD" | awk '{a+=$1; r+=$2} END {print a+0, r+0}')
+          FILES=$(git diff --name-only "$BASE...$HEAD" | wc -l)
+
+          {
+            echo "## 📊 Lines changed"
+            echo ""
+            echo "| Files | Added | Removed | Net |"
+            echo "|---:|---:|---:|---:|"
+            echo "| $FILES | +$ADDED | -$REMOVED | $((ADDED - REMOVED)) |"
+            echo ""
+            echo "<details><summary>Per file</summary>"
+            echo ""
+            echo "| File | + | - |"
+            echo "|---|---:|---:|"
+            git diff --numstat "$BASE...$HEAD" | awk '{print "| `" $3 "` | " $1 " | " $2 " |"}'
+            echo ""
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
