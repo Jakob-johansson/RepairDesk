@@ -12,4 +12,18 @@ public class WorkOrderTests
 
         Assert.Equal(WorkOrderStatus.Recieved, workOrder.Status);
     }
+
+    [Fact]
+    public void ChangeStatus_FromReceivedToDiagnosing_UpdatesStatus()
+    {
+        var workOrder = new WorkOrder();
+
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+
+        Assert.Equal(WorkOrderStatus.Diagnosing, workOrder.Status);
+    }
+
+
 }
+
+
