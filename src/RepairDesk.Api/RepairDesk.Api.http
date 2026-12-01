@@ -1,0 +1,11 @@
+@RepairDesk.Api_HostAddress = http://localhost:5046
+
+GET {{RepairDesk.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{RepairDesk.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
