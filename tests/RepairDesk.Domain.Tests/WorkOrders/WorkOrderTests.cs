@@ -10,7 +10,7 @@ public class WorkOrderTests
     {
         var workOrder = new WorkOrder();
 
-        Assert.Equal(WorkOrderStatus.Recieved, workOrder.Status);
+        Assert.Equal(WorkOrderStatus.Received, workOrder.Status);
     }
 
     [Fact]
@@ -23,7 +23,14 @@ public class WorkOrderTests
         Assert.Equal(WorkOrderStatus.Diagnosing, workOrder.Status);
     }
 
+    [Fact]
+    public void ChangeStatus_FromReceivedToPickedUp_Throws()
+    {
+        var workOrder = new WorkOrder();
 
+        Assert.Throws<InvalidOperationException>(
+            () => workOrder.ChangeStatus(WorkOrderStatus.PickedUp));
+    }
 }
 
 
