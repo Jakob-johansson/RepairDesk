@@ -4,12 +4,12 @@ public class WorkOrder
 {
     private static readonly Dictionary<WorkOrderStatus, WorkOrderStatus[]> AllowedTransitions = new()
     {
-        [WorkOrderStatus.Received]        = [WorkOrderStatus.Diagnosing],
-        [WorkOrderStatus.Diagnosing]      = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.InRepair],
+        [WorkOrderStatus.Received] = [WorkOrderStatus.Diagnosing],
+        [WorkOrderStatus.Diagnosing] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.InRepair],
         [WorkOrderStatus.WaitingForParts] = [WorkOrderStatus.InRepair],
-        [WorkOrderStatus.InRepair]        = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.Done],
-        [WorkOrderStatus.Done]            = [WorkOrderStatus.PickedUp],
-        [WorkOrderStatus.PickedUp]        = []
+        [WorkOrderStatus.InRepair] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.Done],
+        [WorkOrderStatus.Done] = [WorkOrderStatus.PickedUp],
+        [WorkOrderStatus.PickedUp] = []
     };
 
     public WorkOrderStatus Status { get; private set; } = WorkOrderStatus.Received;

@@ -3,7 +3,7 @@ namespace RepairDesk.Domain.WorkOrders;
 public enum WorkOrderStatus
 {
     Received,
-    Diagnosing, 
+    Diagnosing,
     WaitingForParts,
     InRepair,
     Done,
