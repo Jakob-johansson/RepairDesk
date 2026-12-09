@@ -168,4 +168,83 @@ public class WorkOrderTests
 
         Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 1));
     }
+
+    [Fact]
+    public void RemovePart_ReleasesPartAndReducesLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 3);
+
+        workOrder.RemovePart(part, 1);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void RemovePart_AllOfPart_RemovesLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        workOrder.RemovePart(part, 2);
+
+        Assert.Empty(workOrder.Parts);
+        Assert.Equal(0, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void RemovePart_NotOnWorkOrder_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
+    }
+
+    [Fact]
+    public void RemovePart_MoreThanOnWorkOrder_ThrowsAndKeepsState()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 3));
+        Assert.Equal(2, Assert.Single(workOrder.Parts).Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void RemovePart_WithZeroOrNegative_Throws(int quantity)
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+        workOrder.AddPart(part, 2);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => workOrder.RemovePart(part, quantity));
+    }
+
+    [Fact]
+    public void RemovePart_WithoutPart_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+
+        Assert.Throws<ArgumentNullException>(() => workOrder.RemovePart(null!, 1));
+    }
+
+    [Theory]
+    [InlineData(WorkOrderStatus.Done)]
+    [InlineData(WorkOrderStatus.PickedUp)]
+    public void RemovePart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
+    {
+        var workOrder = CreateWorkOrderWithStatus(status);
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
+    }
 }

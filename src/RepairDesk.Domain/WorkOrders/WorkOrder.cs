@@ -48,13 +48,7 @@ public class WorkOrder
     public void AddPart(SparePart part, int quantity)
     {
         ArgumentNullException.ThrowIfNull(part);
-
-
-        if (Status == WorkOrderStatus.Done || Status == WorkOrderStatus.PickedUp)
-        {
-            throw new InvalidOperationException(
-                $"Cannot add {part.Name} to a work order that is {Status}");
-        }
+        EnsurePartsCanBeChanged();
 
         part.Reserve(quantity);
 
@@ -69,6 +63,39 @@ public class WorkOrder
         }
     }
 
+    public void RemovePart(SparePart part, int quantity)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        EnsurePartsCanBeChanged();
+
+        var line = _parts.FirstOrDefault(p => p.Part == part)
+            ?? throw new InvalidOperationException(
+                $"{part.Name} is not on this work order.");
+
+        if (quantity > line.Quantity)
+        {
+            throw new InvalidOperationException(
+                $"Cannot remove {quantity} of {part.Name}, only {line.Quantity} on this work order.");
+        }
+
+        part.Release(quantity);
+        line.Decrease(quantity);
+
+        if (line.Quantity == 0)
+        {
+            _parts.Remove(line);
+        }
+    }
+
+    private void EnsurePartsCanBeChanged()
+    {
+        if (Status is WorkOrderStatus.Done or WorkOrderStatus.PickedUp)
+        {
+            throw new InvalidOperationException(
+                $"Parts cannot be changed on a work order that is {Status}.");
+        }
+    }
 
 
 }

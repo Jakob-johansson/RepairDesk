@@ -14,4 +14,6 @@ public class WorkOrderPart
     }
 
     internal void Increase(int quantity) => Quantity += quantity;
+
+    internal void Decrease(int quantity) => Quantity -= quantity;
 }
