@@ -1,4 +1,5 @@
-﻿namespace RepairDesk.Domain.Inventory;
+﻿
+namespace RepairDesk.Domain.Inventory;
 
 public class SparePart
 {
@@ -22,6 +23,29 @@ public class SparePart
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         QuantityInStock += quantity;
+    }
+
+    public void Reserve(int quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+
+        if (quantity > Available)
+        {
+            throw new InvalidOperationException(
+                     $"Cannot reserve {quantity} of {Name}, only {Available} available.");
+        }
+
+        ReservedQuantity += quantity;
+    }
+    public void Release(int quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        if (quantity > ReservedQuantity)
+        {
+            throw new InvalidOperationException(
+                  $"Cannot release {quantity} of {Name}, only {ReservedQuantity} reserved.");
+        }
+        ReservedQuantity -= quantity;
     }
 
 }
