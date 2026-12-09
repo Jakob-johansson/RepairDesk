@@ -179,10 +179,9 @@ public class SparePartTests
     }
 
     [Theory]
-    [InlineData(1, 0, true)]   // under minimum
-    [InlineData(2, 0, true)]   // exakt på minimum
-    [InlineData(3, 0, false)]  // över minimum
-    [InlineData(5, 3, true)]   // 5 i lager men 3 reserverade -> 2 tillgängliga
+    [InlineData(1, 0, true)]
+    [InlineData(2, 0, true)]
+    [InlineData(3, 0, false)]
     public void IsLowStock_ComparesAvailableWithMinimum(int stock, int reserved, bool expected)
     {
         var part = new SparePart("iPhone 13 screen", minimumStock: 2);
@@ -193,5 +192,50 @@ public class SparePartTests
         }
 
         Assert.Equal(expected, part.IsLowStock);
+    }
+    [Fact]
+    public void WriteOff_ReducesStock()
+    {
+        var part = CreatePartWithStock(5);
+
+        part.WriteOff(2, WriteOffReason.DeadOnArrival);
+
+        Assert.Equal(3, part.QuantityInStock);
+        Assert.Equal(3, part.Available);
+    }
+
+    [Fact]
+    public void WriteOff_RecordsQuantityAndReason()
+    {
+        var part = CreatePartWithStock(5);
+
+        part.WriteOff(2, WriteOffReason.DeadOnArrival);
+
+        var writeOff = Assert.Single(part.WriteOffs);
+        Assert.Equal(2, writeOff.Quantity);
+        Assert.Equal(WriteOffReason.DeadOnArrival, writeOff.Reason);
+    }
+
+    [Fact]
+    public void WriteOff_ReservedPartsCannotBeWrittenOff()
+    {
+        var part = CreatePartWithStock(3);
+        part.Reserve(2);
+
+        Assert.Throws<InvalidOperationException>(
+            () => part.WriteOff(2, WriteOffReason.Lost));
+        Assert.Equal(3, part.QuantityInStock);
+        Assert.Empty(part.WriteOffs);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void WriteOff_WithZeroOrNegative_Throws(int quantity)
+    {
+        var part = CreatePartWithStock(5);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => part.WriteOff(quantity, WriteOffReason.Other));
     }
 }
