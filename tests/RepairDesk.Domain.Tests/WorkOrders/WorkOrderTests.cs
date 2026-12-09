@@ -247,4 +247,50 @@ public class WorkOrderTests
 
         Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
     }
+    [Fact]
+    public void ChangeStatus_ToDone_ConsumesAllParts()
+    {
+        var workOrder = TestData.WorkOrder();
+        var screen = TestData.SparePart(stock: 5, name: "iPhone 13 screen");
+        var battery = TestData.SparePart(stock: 3, name: "iPhone 13 battery");
+        workOrder.AddPart(screen, 2);
+        workOrder.AddPart(battery, 1);
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Done);
+
+        Assert.Equal(3, screen.QuantityInStock);
+        Assert.Equal(0, screen.ReservedQuantity);
+        Assert.Equal(2, battery.QuantityInStock);
+        Assert.Equal(0, battery.ReservedQuantity);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToDone_KeepsPartLinesAsHistory()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+        workOrder.AddPart(part, 2);
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Done);
+
+        Assert.Equal(2, Assert.Single(workOrder.Parts).Quantity);
+    }
+
+    [Fact]
+    public void ChangeStatus_BeforeDone_DoesNotConsumeParts()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        Assert.Equal(5, part.QuantityInStock);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
 }

@@ -42,6 +42,11 @@ public class WorkOrder
                 $"Cannot change status from {Status} to {newStatus}.");
         }
 
+        if (newStatus == WorkOrderStatus.Done)
+        {
+            ConsumeParts();
+        }
+
         Status = newStatus;
     }
 
@@ -87,7 +92,15 @@ public class WorkOrder
             _parts.Remove(line);
         }
     }
+    
 
+    private void ConsumeParts()
+    {
+        foreach (var line in _parts)
+        {
+            line.Part.Consume(line.Quantity);
+        }
+    }
     private void EnsurePartsCanBeChanged()
     {
         if (Status is WorkOrderStatus.Done or WorkOrderStatus.PickedUp)
