@@ -182,6 +182,7 @@ public class SparePartTests
     [InlineData(1, 0, true)]
     [InlineData(2, 0, true)]
     [InlineData(3, 0, false)]
+    [InlineData(5, 3, true)]
     public void IsLowStock_ComparesAvailableWithMinimum(int stock, int reserved, bool expected)
     {
         var part = new SparePart("iPhone 13 screen", minimumStock: 2);

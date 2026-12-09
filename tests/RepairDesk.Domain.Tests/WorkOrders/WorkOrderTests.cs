@@ -1,6 +1,7 @@
 using RepairDesk.Domain.Customers;
 using RepairDesk.Domain.Devices;
 using RepairDesk.Domain.WorkOrders;
+using RepairDesk.Domain.Inventory;
 using Xunit;
 
 namespace RepairDesk.Domain.Tests.WorkOrders;
@@ -108,5 +109,63 @@ public class WorkOrderTests
             workOrder.ChangeStatus(step);
         }
         return workOrder;
+    }
+
+    [Fact]
+    public void AddPart_ReservesPartAndAddsLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+
+        workOrder.AddPart(part, 2);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Same(part, line.Part);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_SamePartTwice_IncreasesQuantityOnSameLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+
+        workOrder.AddPart(part, 1);
+        workOrder.AddPart(part, 2);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Equal(3, line.Quantity);
+        Assert.Equal(3, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_NotEnoughInStock_ThrowsAndAddsNothing()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 1);
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 2));
+        Assert.Empty(workOrder.Parts);
+        Assert.Equal(0, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_WithoutPart_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+
+        Assert.Throws<ArgumentNullException>(() => workOrder.AddPart(null!, 1));
+    }
+
+    [Theory]
+    [InlineData(WorkOrderStatus.Done)]
+    [InlineData(WorkOrderStatus.PickedUp)]
+    public void AddPart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
+    {
+        var workOrder = CreateWorkOrderWithStatus(status);
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 1));
     }
 }

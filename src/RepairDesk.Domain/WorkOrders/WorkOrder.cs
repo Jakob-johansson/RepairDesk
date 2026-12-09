@@ -1,5 +1,6 @@
 using RepairDesk.Domain.Customers;
 using RepairDesk.Domain.Devices;
+using RepairDesk.Domain.Inventory;
 
 namespace RepairDesk.Domain.WorkOrders;
 
@@ -19,6 +20,8 @@ public class WorkOrder
     public Device Device { get; }
     public string ProblemDescription { get; }
     public WorkOrderStatus Status { get; private set; } = WorkOrderStatus.Received;
+    private readonly List<WorkOrderPart> _parts = [];
+    public IReadOnlyList<WorkOrderPart> Parts => _parts;
     public WorkOrder(Customer customer, Device device, string problemDescription)
     {
         ArgumentNullException.ThrowIfNull(customer);
@@ -40,6 +43,30 @@ public class WorkOrder
         }
 
         Status = newStatus;
+    }
+
+    public void AddPart(SparePart part, int quantity)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+
+        if (Status == WorkOrderStatus.Done || Status == WorkOrderStatus.PickedUp)
+        {
+            throw new InvalidOperationException(
+                $"Cannot add {part.Name} to a work order that is {Status}");
+        }
+
+        part.Reserve(quantity);
+
+        var line = _parts.FirstOrDefault(p => p.Part == part);
+        if (line is null)
+        {
+            _parts.Add(new WorkOrderPart(part, quantity));
+        }
+        else
+        {
+            line.Increase(quantity);
+        }
     }
 
 
