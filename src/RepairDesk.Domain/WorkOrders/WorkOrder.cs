@@ -92,7 +92,7 @@ public class WorkOrder
             _parts.Remove(line);
         }
     }
-    
+
 
     private void ConsumeParts()
     {
