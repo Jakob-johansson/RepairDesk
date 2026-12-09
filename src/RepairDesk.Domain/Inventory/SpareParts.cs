@@ -10,6 +10,8 @@ public class SparePart
     public int ReservedQuantity { get; private set; }
     public int Available => QuantityInStock - ReservedQuantity;
     public bool IsLowStock => Available <= MinimumStock;
+    private readonly List<StockWriteOff> _writeOffs = [];
+    public IReadOnlyList<StockWriteOff> WriteOffs => _writeOffs;
 
     public SparePart(string name, int minimumStock = 0)
     {
@@ -64,6 +66,18 @@ public class SparePart
         QuantityInStock -= quantity;
     }
 
+    public void WriteOff(int quantity, WriteOffReason reason)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
 
+        if (quantity > Available)
+        {
+            throw new InvalidOperationException(
+                $"Cannot write off {quantity} of {Name}, only {Available} available.");
+        }
+
+        QuantityInStock -= quantity;
+        _writeOffs.Add(new StockWriteOff(quantity, reason));
+    }
 
 }
