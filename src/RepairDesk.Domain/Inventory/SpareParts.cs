@@ -9,6 +9,7 @@ public class SparePart
     public int QuantityInStock { get; private set; }
     public int ReservedQuantity { get; private set; }
     public int Available => QuantityInStock - ReservedQuantity;
+    public bool IsLowStock => Available <= MinimumStock;
 
     public SparePart(string name, int minimumStock = 0)
     {
@@ -37,9 +38,11 @@ public class SparePart
 
         ReservedQuantity += quantity;
     }
+
     public void Release(int quantity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+
         if (quantity > ReservedQuantity)
         {
             throw new InvalidOperationException(
@@ -47,5 +50,20 @@ public class SparePart
         }
         ReservedQuantity -= quantity;
     }
+
+    public void Consume(int quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+
+        if (quantity > ReservedQuantity)
+        {
+            throw new InvalidOperationException(
+                $"Cannot consume {quantity} of {Name}, only {ReservedQuantity} reserved.");
+        }
+        ReservedQuantity -= quantity;
+        QuantityInStock -= quantity;
+    }
+
+
 
 }

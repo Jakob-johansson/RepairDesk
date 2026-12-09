@@ -135,4 +135,63 @@ public class SparePartTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => part.Release(quantity));
     }
+    [Fact]
+    public void Consume_ReservedParts_ReducesStockAndReserved()
+    {
+        var part = CreatePartWithStock(5);
+        part.Reserve(3);
+
+        part.Consume(2);
+
+        Assert.Equal(3, part.QuantityInStock);
+        Assert.Equal(1, part.ReservedQuantity);
+        Assert.Equal(2, part.Available);
+    }
+
+    [Fact]
+    public void Consume_MoreThanReserved_ThrowsAndKeepsState()
+    {
+        var part = CreatePartWithStock(5);
+        part.Reserve(1);
+
+        Assert.Throws<InvalidOperationException>(() => part.Consume(2));
+        Assert.Equal(5, part.QuantityInStock);
+        Assert.Equal(1, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void Consume_WithoutReservation_Throws()
+    {
+        var part = CreatePartWithStock(5);
+
+        Assert.Throws<InvalidOperationException>(() => part.Consume(1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Consume_WithZeroOrNegative_Throws(int quantity)
+    {
+        var part = CreatePartWithStock(5);
+        part.Reserve(2);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => part.Consume(quantity));
+    }
+
+    [Theory]
+    [InlineData(1, 0, true)]   // under minimum
+    [InlineData(2, 0, true)]   // exakt på minimum
+    [InlineData(3, 0, false)]  // över minimum
+    [InlineData(5, 3, true)]   // 5 i lager men 3 reserverade -> 2 tillgängliga
+    public void IsLowStock_ComparesAvailableWithMinimum(int stock, int reserved, bool expected)
+    {
+        var part = new SparePart("iPhone 13 screen", minimumStock: 2);
+        part.Restock(stock);
+        if (reserved > 0)
+        {
+            part.Reserve(reserved);
+        }
+
+        Assert.Equal(expected, part.IsLowStock);
+    }
 }
