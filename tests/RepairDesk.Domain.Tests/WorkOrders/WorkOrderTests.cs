@@ -1,6 +1,7 @@
 using RepairDesk.Domain.Customers;
 using RepairDesk.Domain.Devices;
 using RepairDesk.Domain.WorkOrders;
+using RepairDesk.Domain.Inventory;
 using Xunit;
 
 namespace RepairDesk.Domain.Tests.WorkOrders;
@@ -108,5 +109,188 @@ public class WorkOrderTests
             workOrder.ChangeStatus(step);
         }
         return workOrder;
+    }
+
+    [Fact]
+    public void AddPart_ReservesPartAndAddsLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+
+        workOrder.AddPart(part, 2);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Same(part, line.Part);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_SamePartTwice_IncreasesQuantityOnSameLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+
+        workOrder.AddPart(part, 1);
+        workOrder.AddPart(part, 2);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Equal(3, line.Quantity);
+        Assert.Equal(3, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_NotEnoughInStock_ThrowsAndAddsNothing()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 1);
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 2));
+        Assert.Empty(workOrder.Parts);
+        Assert.Equal(0, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void AddPart_WithoutPart_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+
+        Assert.Throws<ArgumentNullException>(() => workOrder.AddPart(null!, 1));
+    }
+
+    [Theory]
+    [InlineData(WorkOrderStatus.Done)]
+    [InlineData(WorkOrderStatus.PickedUp)]
+    public void AddPart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
+    {
+        var workOrder = CreateWorkOrderWithStatus(status);
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 1));
+    }
+
+    [Fact]
+    public void RemovePart_ReleasesPartAndReducesLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 3);
+
+        workOrder.RemovePart(part, 1);
+
+        var line = Assert.Single(workOrder.Parts);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void RemovePart_AllOfPart_RemovesLine()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        workOrder.RemovePart(part, 2);
+
+        Assert.Empty(workOrder.Parts);
+        Assert.Equal(0, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void RemovePart_NotOnWorkOrder_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
+    }
+
+    [Fact]
+    public void RemovePart_MoreThanOnWorkOrder_ThrowsAndKeepsState()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 3));
+        Assert.Equal(2, Assert.Single(workOrder.Parts).Quantity);
+        Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void RemovePart_WithZeroOrNegative_Throws(int quantity)
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+        workOrder.AddPart(part, 2);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => workOrder.RemovePart(part, quantity));
+    }
+
+    [Fact]
+    public void RemovePart_WithoutPart_Throws()
+    {
+        var workOrder = TestData.WorkOrder();
+
+        Assert.Throws<ArgumentNullException>(() => workOrder.RemovePart(null!, 1));
+    }
+
+    [Theory]
+    [InlineData(WorkOrderStatus.Done)]
+    [InlineData(WorkOrderStatus.PickedUp)]
+    public void RemovePart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
+    {
+        var workOrder = CreateWorkOrderWithStatus(status);
+        var part = TestData.SparePart();
+
+        Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
+    }
+    [Fact]
+    public void ChangeStatus_ToDone_ConsumesAllParts()
+    {
+        var workOrder = TestData.WorkOrder();
+        var screen = TestData.SparePart(stock: 5, name: "iPhone 13 screen");
+        var battery = TestData.SparePart(stock: 3, name: "iPhone 13 battery");
+        workOrder.AddPart(screen, 2);
+        workOrder.AddPart(battery, 1);
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Done);
+
+        Assert.Equal(3, screen.QuantityInStock);
+        Assert.Equal(0, screen.ReservedQuantity);
+        Assert.Equal(2, battery.QuantityInStock);
+        Assert.Equal(0, battery.ReservedQuantity);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToDone_KeepsPartLinesAsHistory()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart();
+        workOrder.AddPart(part, 2);
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Done);
+
+        Assert.Equal(2, Assert.Single(workOrder.Parts).Quantity);
+    }
+
+    [Fact]
+    public void ChangeStatus_BeforeDone_DoesNotConsumeParts()
+    {
+        var workOrder = TestData.WorkOrder();
+        var part = TestData.SparePart(stock: 5);
+        workOrder.AddPart(part, 2);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Diagnosing);
+        workOrder.ChangeStatus(WorkOrderStatus.InRepair);
+
+        Assert.Equal(5, part.QuantityInStock);
+        Assert.Equal(2, part.ReservedQuantity);
     }
 }
