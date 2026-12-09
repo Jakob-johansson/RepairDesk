@@ -1,3 +1,5 @@
+using RepairDesk.Domain.Customers;
+using RepairDesk.Domain.Devices;
 using RepairDesk.Domain.WorkOrders;
 using Xunit;
 
@@ -8,9 +10,46 @@ public class WorkOrderTests
     [Fact]
     public void NewWorkOrder_HasStatusReceived()
     {
-        var workOrder = new WorkOrder();
+        var workOrder = TestData.WorkOrder();
 
         Assert.Equal(WorkOrderStatus.Received, workOrder.Status);
+    }
+
+    [Fact]
+    public void Create_WithValidData_SetsProperties()
+    {
+        var customer = TestData.Customer();
+        var device = TestData.Device();
+
+        var workOrder = new WorkOrder(customer, device, "Cracked screen");
+
+        Assert.Same(customer, workOrder.Customer);
+        Assert.Same(device, workOrder.Device);
+        Assert.Equal("Cracked screen", workOrder.ProblemDescription);
+    }
+
+    [Fact]
+    public void Create_WithoutCustomer_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new WorkOrder(null!, TestData.Device(), "Cracked screen"));
+    }
+
+    [Fact]
+    public void Create_WithoutDevice_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => new WorkOrder(TestData.Customer(), null!, "Cracked screen"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_WithMissingProblemDescription_Throws(string? description)
+    {
+        Assert.ThrowsAny<ArgumentException>(
+            () => new WorkOrder(TestData.Customer(), TestData.Device(), description!));
     }
 
     [Theory]
@@ -63,7 +102,7 @@ public class WorkOrderTests
             _ => throw new ArgumentOutOfRangeException(nameof(status))
         };
 
-        var workOrder = new WorkOrder();
+        var workOrder = TestData.WorkOrder();
         foreach (var step in path)
         {
             workOrder.ChangeStatus(step);
