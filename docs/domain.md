@@ -12,15 +12,13 @@ stateDiagram-v2
     InRepair --> WaitingForParts
     InRepair --> Done
     Done --> PickedUp
-    Received --> Cancelled
-    Diagnosing --> Cancelled
-    WaitingForParts --> Cancelled
-    InRepair --> Cancelled
     Cancelled --> PickedUp
     PickedUp --> [*]
 ```
 
-Any transition not shown above is rejected
+**Cancelling:** a work order can be cancelled from any status before `Done` (Received, Diagnosing, WaitingForParts, InRepair). The customer then picks up the unrepaired device.
+
+Any transition not described above is rejected.
 
 ## Inventory
 
