@@ -1,13 +1,12 @@
-using RepairDesk.Domain.Customers;
-using RepairDesk.Domain.Devices;
 using RepairDesk.Domain.WorkOrders;
-using RepairDesk.Domain.Inventory;
 using Xunit;
 
 namespace RepairDesk.Domain.Tests.WorkOrders;
 
 public class WorkOrderTests
 {
+    // Create workorder
+
     [Fact]
     public void NewWorkOrder_HasStatusReceived()
     {
@@ -53,6 +52,8 @@ public class WorkOrderTests
             () => new WorkOrder(TestData.Customer(), TestData.Device(), description!));
     }
 
+    // Status flow
+
     [Theory]
     [InlineData(WorkOrderStatus.Received, WorkOrderStatus.Diagnosing)]
     [InlineData(WorkOrderStatus.Diagnosing, WorkOrderStatus.WaitingForParts)]
@@ -61,6 +62,11 @@ public class WorkOrderTests
     [InlineData(WorkOrderStatus.InRepair, WorkOrderStatus.WaitingForParts)]
     [InlineData(WorkOrderStatus.InRepair, WorkOrderStatus.Done)]
     [InlineData(WorkOrderStatus.Done, WorkOrderStatus.PickedUp)]
+    [InlineData(WorkOrderStatus.Received, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.Diagnosing, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.WaitingForParts, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.InRepair, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.Cancelled, WorkOrderStatus.PickedUp)]
     public void ChangeStatus_AllowedTransition_UpdatesStatus(
         WorkOrderStatus from, WorkOrderStatus to)
     {
@@ -81,6 +87,9 @@ public class WorkOrderTests
     [InlineData(WorkOrderStatus.Done, WorkOrderStatus.InRepair)]
     [InlineData(WorkOrderStatus.PickedUp, WorkOrderStatus.Received)]
     [InlineData(WorkOrderStatus.PickedUp, WorkOrderStatus.Diagnosing)]
+    [InlineData(WorkOrderStatus.Done, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.PickedUp, WorkOrderStatus.Cancelled)]
+    [InlineData(WorkOrderStatus.Cancelled, WorkOrderStatus.InRepair)]
     public void ChangeStatus_InvalidTransition_ThrowsAndKeepsStatus(
         WorkOrderStatus from, WorkOrderStatus to)
     {
@@ -90,26 +99,7 @@ public class WorkOrderTests
         Assert.Equal(from, workOrder.Status);
     }
 
-    private static WorkOrder CreateWorkOrderWithStatus(WorkOrderStatus status)
-    {
-        WorkOrderStatus[] path = status switch
-        {
-            WorkOrderStatus.Received => [],
-            WorkOrderStatus.Diagnosing => [WorkOrderStatus.Diagnosing],
-            WorkOrderStatus.WaitingForParts => [WorkOrderStatus.Diagnosing, WorkOrderStatus.WaitingForParts],
-            WorkOrderStatus.InRepair => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair],
-            WorkOrderStatus.Done => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair, WorkOrderStatus.Done],
-            WorkOrderStatus.PickedUp => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair, WorkOrderStatus.Done, WorkOrderStatus.PickedUp],
-            _ => throw new ArgumentOutOfRangeException(nameof(status))
-        };
-
-        var workOrder = TestData.WorkOrder();
-        foreach (var step in path)
-        {
-            workOrder.ChangeStatus(step);
-        }
-        return workOrder;
-    }
+    // Add parts
 
     [Fact]
     public void AddPart_ReservesPartAndAddsLine()
@@ -161,6 +151,7 @@ public class WorkOrderTests
     [Theory]
     [InlineData(WorkOrderStatus.Done)]
     [InlineData(WorkOrderStatus.PickedUp)]
+    [InlineData(WorkOrderStatus.Cancelled)]
     public void AddPart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
     {
         var workOrder = CreateWorkOrderWithStatus(status);
@@ -168,6 +159,8 @@ public class WorkOrderTests
 
         Assert.Throws<InvalidOperationException>(() => workOrder.AddPart(part, 1));
     }
+
+    // Remove parts
 
     [Fact]
     public void RemovePart_ReleasesPartAndReducesLine()
@@ -240,6 +233,7 @@ public class WorkOrderTests
     [Theory]
     [InlineData(WorkOrderStatus.Done)]
     [InlineData(WorkOrderStatus.PickedUp)]
+    [InlineData(WorkOrderStatus.Cancelled)]
     public void RemovePart_WhenRepairIsFinished_Throws(WorkOrderStatus status)
     {
         var workOrder = CreateWorkOrderWithStatus(status);
@@ -247,6 +241,9 @@ public class WorkOrderTests
 
         Assert.Throws<InvalidOperationException>(() => workOrder.RemovePart(part, 1));
     }
+
+    // Done and Cancelled
+
     [Fact]
     public void ChangeStatus_ToDone_ConsumesAllParts()
     {
@@ -292,5 +289,47 @@ public class WorkOrderTests
 
         Assert.Equal(5, part.QuantityInStock);
         Assert.Equal(2, part.ReservedQuantity);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToCancelled_ReleasesAllPartsAndClearsLines()
+    {
+        var workOrder = TestData.WorkOrder();
+        var screen = TestData.SparePart(stock: 5, name: "iPhone 13 screen");
+        var battery = TestData.SparePart(stock: 3, name: "iPhone 13 battery");
+        workOrder.AddPart(screen, 2);
+        workOrder.AddPart(battery, 1);
+
+        workOrder.ChangeStatus(WorkOrderStatus.Cancelled);
+
+        Assert.Empty(workOrder.Parts);
+        Assert.Equal(0, screen.ReservedQuantity);
+        Assert.Equal(5, screen.QuantityInStock);
+        Assert.Equal(0, battery.ReservedQuantity);
+        Assert.Equal(3, battery.QuantityInStock);
+    }
+
+    //  Help methods
+
+    private static WorkOrder CreateWorkOrderWithStatus(WorkOrderStatus status)
+    {
+        WorkOrderStatus[] path = status switch
+        {
+            WorkOrderStatus.Received => [],
+            WorkOrderStatus.Diagnosing => [WorkOrderStatus.Diagnosing],
+            WorkOrderStatus.WaitingForParts => [WorkOrderStatus.Diagnosing, WorkOrderStatus.WaitingForParts],
+            WorkOrderStatus.InRepair => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair],
+            WorkOrderStatus.Done => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair, WorkOrderStatus.Done],
+            WorkOrderStatus.PickedUp => [WorkOrderStatus.Diagnosing, WorkOrderStatus.InRepair, WorkOrderStatus.Done, WorkOrderStatus.PickedUp],
+            WorkOrderStatus.Cancelled => [WorkOrderStatus.Cancelled],
+            _ => throw new ArgumentOutOfRangeException(nameof(status))
+        };
+
+        var workOrder = TestData.WorkOrder();
+        foreach (var step in path)
+        {
+            workOrder.ChangeStatus(step);
+        }
+        return workOrder;
     }
 }

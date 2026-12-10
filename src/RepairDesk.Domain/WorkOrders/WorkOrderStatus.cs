@@ -7,5 +7,6 @@ public enum WorkOrderStatus
     WaitingForParts,
     InRepair,
     Done,
-    PickedUp
+    PickedUp,
+    Cancelled
 }

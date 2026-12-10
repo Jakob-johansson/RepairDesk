@@ -2,26 +2,30 @@ using RepairDesk.Domain.Customers;
 using RepairDesk.Domain.Devices;
 using RepairDesk.Domain.Inventory;
 
+
 namespace RepairDesk.Domain.WorkOrders;
 
 public class WorkOrder
 {
     private static readonly Dictionary<WorkOrderStatus, WorkOrderStatus[]> AllowedTransitions = new()
     {
-        [WorkOrderStatus.Received] = [WorkOrderStatus.Diagnosing],
-        [WorkOrderStatus.Diagnosing] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.InRepair],
-        [WorkOrderStatus.WaitingForParts] = [WorkOrderStatus.InRepair],
-        [WorkOrderStatus.InRepair] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.Done],
+        [WorkOrderStatus.Received] = [WorkOrderStatus.Diagnosing, WorkOrderStatus.Cancelled],
+        [WorkOrderStatus.Diagnosing] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.InRepair, WorkOrderStatus.Cancelled],
+        [WorkOrderStatus.WaitingForParts] = [WorkOrderStatus.InRepair, WorkOrderStatus.Cancelled],
+        [WorkOrderStatus.InRepair] = [WorkOrderStatus.WaitingForParts, WorkOrderStatus.Done, WorkOrderStatus.Cancelled],
         [WorkOrderStatus.Done] = [WorkOrderStatus.PickedUp],
-        [WorkOrderStatus.PickedUp] = []
+        [WorkOrderStatus.PickedUp] = [],
+        [WorkOrderStatus.Cancelled] = [WorkOrderStatus.PickedUp]
     };
-    public Guid id { get; } = Guid.NewGuid();
+
+    public Guid Id { get; } = Guid.NewGuid();
     public Customer Customer { get; }
     public Device Device { get; }
     public string ProblemDescription { get; }
     public WorkOrderStatus Status { get; private set; } = WorkOrderStatus.Received;
     private readonly List<WorkOrderPart> _parts = [];
     public IReadOnlyList<WorkOrderPart> Parts => _parts;
+
     public WorkOrder(Customer customer, Device device, string problemDescription)
     {
         ArgumentNullException.ThrowIfNull(customer);
@@ -45,6 +49,10 @@ public class WorkOrder
         if (newStatus == WorkOrderStatus.Done)
         {
             ConsumeParts();
+        }
+        else if (newStatus == WorkOrderStatus.Cancelled)
+        {
+            ReleaseParts();
         }
 
         Status = newStatus;
@@ -101,14 +109,21 @@ public class WorkOrder
             line.Part.Consume(line.Quantity);
         }
     }
+
+    private void ReleaseParts()
+    {
+        foreach (var line in _parts)
+        {
+            line.Part.Release(line.Quantity);
+        }
+        _parts.Clear();
+    }
     private void EnsurePartsCanBeChanged()
     {
-        if (Status is WorkOrderStatus.Done or WorkOrderStatus.PickedUp)
+        if (Status is WorkOrderStatus.Done or WorkOrderStatus.PickedUp or WorkOrderStatus.Cancelled)
         {
             throw new InvalidOperationException(
                 $"Parts cannot be changed on a work order that is {Status}.");
         }
     }
-
-
 }
