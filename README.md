@@ -23,6 +23,8 @@ in one place.
 
 ## Getting started
 
+See [docs/domain.md](docs/domain.md) for the business rules and status flow.
+
 ```bash
 git clone https://github.com/Jakob-johansson/RepairDesk.git
 cd RepairDesk
